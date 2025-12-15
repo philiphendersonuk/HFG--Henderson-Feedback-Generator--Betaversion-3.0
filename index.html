@@ -1,0 +1,1274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title> HFG [Henderson Feedback Generator] Betaversion - Module EF3020 Academic Practice </title>
+<style>
+  :root {
+    --pad: 24px;
+    --radius: 24px;
+    --green: #00b36b;       /* brighter, more vibrant */
+    --green-dark: #007347;  /* richer dark green */
+    --green-soft: #d5fbe8;
+  }
+
+  body{
+    font-family:system-ui,Segoe UI,Arial;
+    margin:24px;
+    line-height:1.45;
+    color:#12302a;
+    background:#e6f9ee; /* lighter, clearer green */
+  }
+  h1{
+    font-size:1.4rem;
+    margin:0 0 12px;
+    color:var(--green-dark);
+  }
+
+  .disclaimer{
+    border-radius:var(--radius);
+    border:1px solid #e07b7b;
+    background:#fde9e9;
+    padding:10px 12px;
+    margin:0 0 12px;
+    color:#9b1111;
+    font-size:0.95rem;
+  }
+
+  fieldset{
+    margin:16px 0;
+    padding:var(--pad);
+    border-radius:var(--radius);
+    border:1px solid #cfe6d9;
+    background:#ffffff;
+    box-shadow:0 2px 6px rgba(0,0,0,0.05);
+  }
+  legend{
+    font-weight:600;
+    color:var(--green-dark);
+    padding:0 4px;
+  }
+  .row{margin:10px 0}
+  label{display:block;margin:6px 0}
+  input[type="range"]{
+    width:260px;
+    vertical-align:middle;
+    accent-color:var(--green);
+  }
+
+  /* Range styling */
+  input[type="range"] {
+    -webkit-appearance:none;
+    height:4px;
+    border-radius:999px;
+    background:#dfe8e2;
+    outline:none;
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:16px;
+    height:16px;
+    border-radius:50%;
+    background:var(--green);
+    border:2px solid #ffffff;
+    box-shadow:0 0 0 2px rgba(0,0,0,0.06);
+    cursor:pointer;
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:16px;
+    height:16px;
+    border-radius:50%;
+    background:var(--green);
+    border:2px solid #ffffff;
+    box-shadow:0 0 0 2px rgba(0,0,0,0.06);
+    cursor:pointer;
+  }
+  input[type="range"]::-moz-range-track{
+    height:4px;
+    background:#dfe8e2;
+    border-radius:999px;
+  }
+
+  .buttons{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin:12px 0;
+  }
+  button{
+    padding:.6rem 1.1rem;
+    border-radius:999px;
+    border:1px solid var(--green-dark);
+    background:var(--green);
+    color:#ffffff;
+    cursor:pointer;
+    font-weight:500;
+    box-shadow:0 2px 4px rgba(0,0,0,0.12);
+    transition:background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  }
+  button:hover{
+    background:var(--green-dark);
+    transform:translateY(-1px);
+    box-shadow:0 3px 8px rgba(0,0,0,0.18);
+  }
+  button:active{
+    transform:translateY(0);
+    box-shadow:0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  #output{
+    white-space:pre-wrap;
+    border:1px solid #cfe6d9;
+    padding:var(--pad);
+    border-radius:var(--radius);
+    background:#f8fbf9;
+    min-height:160px;
+    font-family:system-ui,Segoe UI,Arial;
+  }
+  .meta{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-bottom:8px;
+  }
+  .meta label{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:6px 10px;
+    border-radius:999px;
+    background:#e2f8ee;
+  }
+  .meta input{
+    border-radius:999px;
+    border:1px solid #c7d8cf;
+    padding:4px 8px;
+  }
+
+  .muted{color:#667f74;font-size:.92rem}
+  .scale-list{margin:0 0 8px 18px;padding:0}
+  .scale-list li{margin-bottom:4px}
+  .scale-note{font-size:.85rem;color:#555;margin:0 0 8px}
+  .inline-scale-note{font-size:.9rem;margin-top:2px}
+
+  /* Instructions line in black */
+  #instructions {
+    color:#000000;
+  }
+</style>
+<script>
+// --------------------------- Fixed template -----------------
+const DEFAULT_TEMPLATE =
+`<strong>At the end of this assessment, you should have achieved:</strong>
+<strong>MLO1:</strong> Demonstrate an understanding through the application of essential academic skills, to support success in higher education.
+<strong>MLO2:</strong> Identify and apply principles of time management, effective communication, and digital literacy in academic and professional contexts.
+<strong>MLO3:</strong> Demonstrate notetaking to plan and produce academic work. 
+<strong>MLO4:</strong> Apply research techniques to locate, evaluate, and incorporate relevant information from academic sources 
+<strong>MLO5:</strong> Demonstrate ability to reflect on personal learning and development and to identify strategies to further develop these skills.
+
+
+<strong>What you have done well:</strong>
+Portfolio Part 1: {{ parts.P1.strengths | space }}
+
+Portfolio Part 2: {{ parts.P2.strengths | space }}
+
+Portfolio Part 3: {{ parts.P3.strengths | space }}
+
+
+<strong>What you could improve:</strong>
+Portfolio Part 1: {{ parts.P1.improvements | space }}
+
+Portfolio Part 2: {{ parts.P2.improvements | space }}
+
+Portfolio Part 3: {{ parts.P3.improvements | space }}
+
+
+<strong>Support services:</strong>
+{{#list services bullets}}{{item}}{{/list}}
+
+
+<strong>First marker:</strong> {{marker}}`;
+
+// --------------------------- Minimal SCORM 1.2 wrapper ---------------------------
+let scormAPI = null;
+function _findAPI(win){
+  let depth = 0;
+  while (!win.API && win.parent && win.parent !== win){
+    depth++; if (depth > 10) break;
+    win = win.parent;
+  }
+  return win.API || null;
+}
+function scormInit(){
+  try{
+    scormAPI = _findAPI(window) || _findAPI(window.top);
+    if(!scormAPI) return false;
+    return scormAPI.LMSInitialize("") === "true";
+  }catch(e){ return false; }
+}
+function scormSet(k,v){
+  try{ return scormAPI && scormAPI.LMSSetValue(k, String(v)) === "true"; }
+  catch(e){ return false; }
+}
+function scormCommit(){
+  try{ return scormAPI && scormAPI.LMSCommit("") === "true"; }
+  catch(e){ return false; }
+}
+function scormFinish(){
+  try{ return scormAPI && scormAPI.LMSFinish("") === "true"; }
+  catch(e){ return false; }
+}
+
+// --------------------------- Template renderer ----------------------------------
+function getPath(obj, path){
+  return path.split('.').reduce((o,k)=> (o && k in o) ? o[k] : undefined, obj);
+}
+function renderTemplate(tpl, ctx){
+  // list blocks
+  tpl = tpl.replace(/{{#list\s+([\w.]+)\s+(bullets|numbers)}}([\s\S]*?){{\/list}}/g,
+    (_, path, style, inner)=>{
+      const arr = getPath(ctx, path);
+      if (!Array.isArray(arr) || arr.length === 0) return "";
+      return arr.map((v,i)=>{
+        const line = inner.replace(/{{\s*item\s*}}/g, v);
+        const lead = style === "numbers" ? `${i+1}. ` : `- `;
+        return lead + line.trim();
+      }).join("\n");
+    });
+
+  // arrays with pipes
+  tpl = tpl.replace(/{{\s*([\w.]+)\s*\|\s*(newline|semicolon|comma|space)\s*}}/g,
+    (_, path, fmt)=>{
+      const arr = getPath(ctx, path);
+      if (!Array.isArray(arr) || arr.length === 0) return "";
+      const sep = fmt === "newline" ? "\n" : (fmt === "semicolon" ? "; " : (fmt === "comma" ? ", " : " "));
+      return arr.join(sep);
+    });
+
+  // simple values
+  tpl = tpl.replace(/{{\s*([\w.]+)\s*}}/g, (_, path)=>{
+    const val = getPath(ctx, path);
+    if (val === undefined || val === null) return "";
+    return Array.isArray(val) ? val.join("\n") : String(val);
+  });
+
+  return tpl;
+}
+
+// --------------------------- Generic mid-level improvement texts -----------------
+const MLO_MID_IMPROVEMENTS = {
+  MLO1: "To further develop your academic writing, focus on making your tone more consistently formal and ensuring that structure and use of sources are as clear and accurate as possible.",
+  MLO2: "To develop your time management and communication further, continue working on pacing your presentations effectively and communicating your ideas as clearly and confidently as possible.",
+  MLO3: "To strengthen your notetaking and planning, work on making your notes more selective, clearly organised and closely linked to the structure of your essay.",
+  MLO4: "To improve your work with sources, focus on selecting highly relevant academic texts and integrating or paraphrasing them more clearly to support your main points.",
+  MLO5: "To deepen your reflection, try to link your experiences more clearly to specific future goals and practical steps you can take to support your academic or professional development."
+};
+
+// --------------------------- Question bank (with random + mid logic) ------------
+const QUESTIONS = [
+  // -------- Portfolio Part 1 (P1) --------
+  {
+    id:"mlo3_q7", mlo:"MLO3", part:"P1", type:"likert", min:1, max:5,
+    label:"Has the student produced clear, well-organised notes that show understanding of key ideas from the texts?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, your notes were excellent: they were very clear, well-organised and showed a very strong understanding of key ideas from the texts.",
+          "In Portfolio Part 1, you produced excellent notes that were very clear, logically organised and demonstrated a very strong grasp of the key ideas from the texts."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, your notes were clear, well-organised and showed a strong understanding of key ideas from the texts.",
+          "In Portfolio Part 1, you created clear, well-structured notes that reflected a strong understanding of the key ideas in the texts."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, your notes showed an adequate understanding of the key ideas, though the layout or focus could be clearer.",
+          "In Portfolio Part 1, your notes demonstrated a reasonable understanding of the main ideas, but the layout or focus could be tightened."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO3 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, your notes were limited in clarity or organisation; consider using a more structured layout so that key points are easier to identify.",
+          "In Portfolio Part 1, your notes lacked clear organisation at times; using headings, bullet points or clearer grouping would help key points stand out."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, your notes were very limited and difficult to follow; work on using a clearer, more structured layout so that key points and supporting details are easier to see.",
+          "In Portfolio Part 1, your notes were hard to follow and missed many key details; aim to record main ideas more systematically and in a clearer format."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo3_q8", mlo:"MLO3", part:"P1", type:"likert", min:1, max:5,
+    label:"Is there a clear link between the student’s notes and the rest of their essay plan?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, you made excellent use of your notes to inform your essay plan, with a very clear and consistent link between what you noted and the points you plan to make.",
+          "In Portfolio Part 1, your essay plan was extremely well supported by your notes, with a very strong and consistent connection between the two."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, you used your notes very effectively to inform your essay plan, with a clear link between what you noted and the points you plan to make.",
+          "In Portfolio Part 1, there was a clear relationship between your notes and your essay plan, showing that you drew well on your notes to shape your ideas."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, there was an adequate link between your notes and your essay plan, though some planned points could be more clearly based on the notes you made.",
+          "In Portfolio Part 1, the connection between your notes and plan was generally clear, but a few points could be more explicitly supported by your notes."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO3 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, the connection between your notes and your essay plan was limited; try to base your planned points more directly on the evidence and ideas in your notes.",
+          "In Portfolio Part 1, your plan only partially reflected the content of your notes; work on using what you have written down more directly to shape your essay structure."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, there was very little clear connection between your notes and your essay plan; you need to link your planned points much more directly to what you have taken from the texts.",
+          "In Portfolio Part 1, your notes and essay plan seemed largely disconnected; aim to use your notes as the main source for the points in your plan in future."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo3_q9", mlo:"MLO3", part:"P1", type:"likert", min:1, max:5,
+    label:"Has the student demonstrated the ability to prioritise key arguments and structure ideas coherently?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, your essay plan showed excellent prioritising of key arguments and a very coherent, logical structure.",
+          "In Portfolio Part 1, your plan showed a very strong sense of priority and flow, with key arguments ordered in a highly logical way."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, your essay plan showed strong prioritising of key arguments and a coherent, logical structure.",
+          "In Portfolio Part 1, you ordered your main points logically and demonstrated clear control over the structure of your planned argument."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, you identified the main arguments at an adequate level, though the overall order could be more coherent.",
+          "In Portfolio Part 1, you included the key ideas in your plan, but the sequence of points could be refined to make the argument easier to follow."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO3 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, your prioritising and structuring of ideas was limited; work on ordering your points so that they build logically on each other.",
+          "In Portfolio Part 1, your key points were not always in a logical order; try to think about how one idea leads into the next to strengthen your argument."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, the prioritising and structure of your ideas was very limited; you need to think more carefully about which points are most important and how they should be ordered for a logical argument.",
+          "In Portfolio Part 1, your plan lacked a clear sense of priority and structure; focus on identifying your main arguments and arranging them in a logical sequence."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo4_q10", mlo:"MLO4", part:"P1", type:"likert", min:1, max:5,
+    label:"Has the student located and selected appropriate academic sources to support their work (Portfolio Part 1)?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, you selected academic sources that were excellent in both quality and relevance, and they supported your work very effectively.",
+          "In Portfolio Part 1, your choice of sources was outstanding; you used highly relevant, credible texts that supported your ideas very strongly."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, you selected appropriate academic sources to support your work and showed strong awareness of their relevance.",
+          "In Portfolio Part 1, you chose suitable academic sources and demonstrated good judgement in how they relate to your topic."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 1, you used academic sources at an adequate level, though you could evaluate their relevance or quality more clearly.",
+          "In Portfolio Part 1, your sources were generally appropriate, but you could be more explicit about why they are relevant or how strong they are."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO4 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, your choice of academic sources was limited; try to identify more suitable and clearly relevant sources to support your argument.",
+          "In Portfolio Part 1, your sources did not always seem appropriate or clearly linked to your points; aim to select texts that directly support your argument."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 1, there was very limited evidence of appropriate academic sources; you need to make much more use of relevant, credible sources to support your work.",
+          "In Portfolio Part 1, you made little or no use of suitable academic sources; focus on finding and including research from reliable academic texts to support your ideas."
+        ]
+      }
+    ]
+  },
+
+  // -------- Portfolio Part 2 (P2) --------
+  {
+    id:"mlo4_q11", mlo:"MLO4", part:"P2", type:"likert", min:1, max:5,
+    label:"Has the student located and selected appropriate academic sources to support their work (Portfolio Part 2)?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, you chose academic sources that were excellent in quality and highly relevant, and they supported your points very effectively.",
+          "In Portfolio Part 2, your use of sources was outstanding; you drew on highly relevant, credible texts that strengthened your argument significantly."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, you chose appropriate academic sources that effectively support the points made in your writing.",
+          "In Portfolio Part 2, the sources you selected were clearly relevant and helped to support the key points in your essay."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, you used academic sources at an adequate level, though some sources could be more clearly relevant or better integrated into your argument.",
+          "In Portfolio Part 2, you included some appropriate sources, but a few could be more clearly linked to your main argument or integrated more smoothly."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO4 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 2, your use of academic sources was limited; work on choosing more suitable sources and linking them more clearly to your main points.",
+          "In Portfolio Part 2, your source use was quite limited; focus on selecting more relevant research and making the connection to your points more explicit."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 2, there was very limited effective use of appropriate academic sources; you need to rely much more on relevant, credible research to support your writing.",
+          "In Portfolio Part 2, you rarely drew on suitable academic sources; in future, you should base your arguments much more clearly on published academic work."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo4_q12", mlo:"MLO4", part:"P2", type:"likert", min:1, max:5,
+    label:"Has the student paraphrased source material accurately and expressed ideas in their own words?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, your paraphrasing was excellent and showed a very clear ability to express ideas confidently in your own words.",
+          "In Portfolio Part 2, you paraphrased at an excellent level, expressing complex ideas very clearly in your own language."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, your paraphrasing was good and showed a strong ability to express source ideas clearly in your own words.",
+          "In Portfolio Part 2, you generally paraphrased well, rephrasing the original ideas accurately using your own wording."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, you paraphrased at an adequate level, though some sections were quite close to the original wording.",
+          "In Portfolio Part 2, your paraphrasing was mostly acceptable, but a few sentences stayed too close to the original text."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO4 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 2, your paraphrasing was limited; work on expressing ideas more fully in your own words to avoid copying the original text too closely.",
+          "In Portfolio Part 2, you often stayed very close to the original wording; practise rephrasing ideas more thoroughly in your own words."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 2, your paraphrasing was very limited or mostly absent; work on expressing ideas much more fully in your own words instead of copying the source directly.",
+          "In Portfolio Part 2, there was very little genuine paraphrasing; you need to focus on rewriting source ideas using your own structure and vocabulary."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo1_q1", mlo:"MLO1", part:"P2", type:"likert", min:1, max:3,
+    label:"Does their writing show a high level of academic style (FOCUS)?",
+    scaleNote:"(3-point scale: 1 = No / not enough, 2 = To some extent (requires improvement), 3 = Yes.)",
+    rules:[
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, your writing shows a consistently high level of academic style, with an appropriately formal and academic tone.",
+          "In Portfolio Part 2, you maintained a consistently formal, academic tone that was very appropriate for this type of task."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, your writing shows some features of academic style, but it needs further development to be consistently formal and discipline-appropriate.",
+          "In Portfolio Part 2, there were some good attempts at academic style, but the tone was not always consistently formal or appropriate for university-level writing."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO1 ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 2, there was limited evidence of appropriate academic style; work on using more formal language, clearer structure and avoiding conversational phrasing.",
+          "In Portfolio Part 2, your tone was often too informal or conversational; focus on using more formal vocabulary and sentence structures typical of academic writing."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo1_q2", mlo:"MLO1", part:"P2", type:"likert", min:1, max:3,
+    label:"Is their writing well/logically structured (at paragraphs and sentence level)?",
+    scaleNote:"(3-point scale: 1 = No / not enough, 2 = To some extent (requires improvement), 3 = Yes.)",
+    rules:[
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, your writing is clearly and logically structured at both paragraph and sentence level, which makes your ideas easy to follow.",
+          "In Portfolio Part 2, your paragraphs and sentences were well organised, creating a clear and logical flow of ideas."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, the structure of your writing is partly clear, but some paragraphs or sentences could be organised more logically to support your message.",
+          "In Portfolio Part 2, there was some sense of structure, but a number of paragraphs or sentences could be reordered or improved to make the argument clearer."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO1 ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 2, your overall structure is difficult to follow; work on clearer topic sentences, paragraphing and sentence-level organisation.",
+          "In Portfolio Part 2, the organisation of your writing was often unclear; aim to use clearer paragraphing and more logical links between sentences."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo1_q3", mlo:"MLO1", part:"P2", type:"likert", min:1, max:3,
+    label:"Have references and citations been used?",
+    scaleNote:"(3-point scale: 1 = No / not enough, 2 = To some extent (requires improvement), 3 = Yes.)",
+    rules:[
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, you used references and in-text citations to a good standard, showing clear attempts to acknowledge your sources appropriately.",
+          "In Portfolio Part 2, your referencing and in-text citations were generally accurate and appropriate, demonstrating good awareness of academic conventions."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 2, you made a reasonable attempt to use references and citations, but there are some gaps or inaccuracies that you could correct.",
+          "In Portfolio Part 2, you used references and citations at times, but there were noticeable errors or inconsistencies that you should address."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO1 ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 2, there was limited or no effective use of references and citations; work on applying the required referencing style more consistently.",
+          "In Portfolio Part 2, you rarely used correct in-text citations or reference details; focus on learning and applying the required referencing format."
+        ]
+      }
+    ]
+  },
+
+  // -------- Portfolio Part 3 (P3) --------
+  {
+    id:"mlo1_q4", mlo:"MLO1", part:"P3", type:"likert", min:1, max:3,
+    label:"Has the student been able to successfully find and physically check out a relevant book from the library?",
+    scaleNote:"(3-point scale: 1 = No / not enough, 2 = To some extent (requires improvement), 3 = Yes.)",
+    rules:[
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you successfully found, checked out and used a relevant physical library book, and this was clearly shown in your video.",
+          "In Portfolio Part 3, you clearly demonstrated that you had located, borrowed and used a suitable library book as part of your presentation."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you engaged with a library book to some extent, but either its relevance or clear use in the video could be improved.",
+          "In Portfolio Part 3, you showed some evidence of using a library book, but its relevance or visibility in the presentation was not fully clear."
+        ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO1 ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, there was limited evidence that you had found and used a relevant physical library book; make sure you fully complete this step in future tasks.",
+          "In Portfolio Part 3, it was not clear that you had located and used an appropriate physical library book; this is an important requirement to focus on next time."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo2_q5", mlo:"MLO2", part:"P3", type:"likert", min:1, max:5,
+    label:"Has the student demonstrated effective time management in completing and presenting their work (timing and pacing of presentation)?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you managed your time excellently, with a very effective overall length and consistently well-paced delivery throughout the presentation.",
+          "In Portfolio Part 3, your timing was excellent; the presentation length and pacing were very well controlled from start to finish."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you managed your time very effectively, with appropriate overall length and well-paced delivery throughout the presentation.",
+          "In Portfolio Part 3, you showed strong time management, keeping to a suitable overall length with generally well-paced sections."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, your time management was adequate, though some sections could be paced more smoothly or balanced more evenly.",
+          "In Portfolio Part 3, your timing was broadly acceptable, but a few sections were slightly rushed or slower than needed."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO2 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your time management was limited; work on planning your sections and pacing so that the presentation keeps to time and flows more smoothly.",
+          "In Portfolio Part 3, your timing could be improved; try to plan how long to spend on each section so that the presentation feels more balanced."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your time management was very limited; you need to plan the length and pacing of each section more carefully so that the presentation is balanced and within the time limit.",
+          "In Portfolio Part 3, you did not manage the overall timing effectively; focus on rehearsing and planning your sections to stay within the time and maintain a steady pace."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo2_q6", mlo:"MLO2", part:"P3", type:"likert", min:1, max:5,
+    label:"Has the student communicated ideas clearly and confidently in their video presentation (speaking and presenting skills)?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you communicated your ideas excellently, with very clear, confident and engaging delivery throughout the presentation.",
+          "In Portfolio Part 3, your speaking was outstanding; your ideas were expressed very clearly and confidently, and your delivery was highly engaging."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you communicated your ideas clearly and confidently, with engaging delivery and effective speaking skills.",
+          "In Portfolio Part 3, you spoke clearly and with good confidence, using effective delivery to communicate your main ideas."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you communicated your ideas at an adequate level, though improving your confidence, clarity or use of emphasis could make the presentation stronger.",
+          "In Portfolio Part 3, your ideas were mostly clear, but further work on confidence, emphasis and clarity could make your message more impactful."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO2 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your spoken communication was limited at times; work on speaking more clearly, varying your tone and using eye contact or body language to engage the audience.",
+          "In Portfolio Part 3, your delivery was sometimes unclear or flat; try to project your voice more and use tone and body language to hold the listener’s attention."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your spoken communication was very limited; you need to focus on clearer pronunciation, stronger voice projection and more confident body language to support your ideas.",
+          "In Portfolio Part 3, your speaking was often hard to follow or very quiet; work on increasing your volume, clarity and confidence when presenting."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo5_q13", mlo:"MLO5", part:"P3", type:"likert", min:1, max:5,
+    label:"Has the student reflected thoughtfully on their personal learning experience?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, your reflection on your personal learning experience was excellent: very thoughtful and insightful, showing strong awareness of your progress.",
+          "In Portfolio Part 3, your reflection was deeply thoughtful and insightful, clearly demonstrating a strong awareness of how you have developed."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, your reflection on your personal learning experience was thoughtful and insightful, showing strong awareness of your progress.",
+          "In Portfolio Part 3, you reflected in a considered and perceptive way on your learning, showing good awareness of your strengths and challenges."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, your reflection was adequate, though you could explore your experiences and learning in more depth.",
+          "In Portfolio Part 3, you reflected on your learning at a reasonable level, but there is room to go deeper into what you learned and why."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO5 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your reflection was quite limited; try to examine what you learned, what challenged you and how you responded in more detail.",
+          "In Portfolio Part 3, your reflection tended to stay at the surface; aim to discuss more clearly what you learned and how you might change in future."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your reflection was very limited; you need to analyse your experiences, challenges and learning much more deeply rather than just describing what happened.",
+          "In Portfolio Part 3, you mainly described events rather than reflecting on them; focus on analysing what these experiences meant for your learning and future development."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo5_q14", mlo:"MLO5", part:"P3", type:"likert", min:1, max:5,
+    label:"Has the student identified relevant and realistic goals for future academic or professional development?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you identified goals that were excellent in terms of relevance and realism, and they are clearly linked to your future academic or professional development.",
+          "In Portfolio Part 3, your goals were very well chosen: they were highly relevant, realistic and clearly connected to your future plans."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you identified relevant and realistic goals that are clearly linked to your future academic or professional development.",
+          "In Portfolio Part 3, your goals were appropriate and achievable, with a clear link to your future academic or professional pathway."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you set goals that were generally relevant, though they could be more specific or measurable.",
+          "In Portfolio Part 3, your goals were broadly suitable, but they would benefit from being made more precise or measurable."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO5 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your goals were quite general or unclear; work on making them more focused, realistic and measurable.",
+          "In Portfolio Part 3, your goals were rather vague; try to define clearer, more practical targets that you can realistically work towards."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your goals were very vague or not clearly connected to your development; you need to define much more specific and realistic goals that you can actually work towards.",
+          "In Portfolio Part 3, your goals were not well linked to your learning needs; focus on setting specific, realistic goals that clearly relate to your future development."
+        ]
+      }
+    ]
+  },
+
+  {
+    id:"mlo5_q15", mlo:"MLO5", part:"P3", type:"likert", min:1, max:5,
+    label:"Has the student included any clear and specific steps to support future academic or professional development?",
+    rules:[
+      {
+        when:v=>v===5,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you outlined excellent, clear and specific steps that will strongly support your future academic or professional development.",
+          "In Portfolio Part 3, your action steps were very clear, detailed and realistic, and they should greatly support your future progress."
+        ]
+      },
+      {
+        when:v=>v===4,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you outlined clear and specific steps that will support your future academic or professional development.",
+          "In Portfolio Part 3, you set out concrete next steps that should help you move forward in your academic or professional journey."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"strengths",
+        texts:[
+          "In Portfolio Part 3, you described some steps for your future development, though these could be more detailed or time-bound.",
+          "In Portfolio Part 3, you identified some helpful actions for the future, but they would benefit from more detail or clearer deadlines."
+        ]
+      },
+      {
+        when:v=>v===3,
+        bucket:"improvements",
+        texts:[ MLO_MID_IMPROVEMENTS.MLO5 ]
+      },
+      {
+        when:v=>v===2,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, your steps for future development were limited or vague; try to identify specific actions and timelines to help you move towards your goals.",
+          "In Portfolio Part 3, your plans for next steps were quite general; focus on turning them into more specific actions with realistic timeframes."
+        ]
+      },
+      {
+        when:v=>v===1,
+        bucket:"improvements",
+        texts:[
+          "In Portfolio Part 3, there were very few clear steps for future development; you need to set out concrete actions and realistic timeframes to support your academic or professional progress.",
+          "In Portfolio Part 3, you did not set out clear, practical steps for the future; aim to create a small number of specific, time-based actions you can follow up on."
+        ]
+      }
+    ]
+  }
+];
+
+// --------------------------- Support services config -----------------------------
+const SUPPORT_TEXTS = [
+  "You can make use of the <a href=\"https://library.northumbria.ac.uk/skillsplus/reflection/what-is\" target=\"_blank\" rel=\"noopener noreferrer\">Skills Plus resources on ‘Reflection’</a> to support work on future reflective assessments.",
+  "You can make use of the <a href=\"https://www.eapfoundation.com/studyskills/learningcycle/\" target=\"_blank\" rel=\"noopener noreferrer\">EAP Foundation resources on ‘Reflection’</a> to support work on future reflective assessments.",
+  "You can make use of the <a href=\"https://www.eapfoundation.com/studyskills/time/\" target=\"_blank\" rel=\"noopener noreferrer\">EAP Foundation resources on ‘Action Planning’</a> for support with action planning in a structured way for future assessments.",
+  "You can make use of the information in the ‘Assessment’ folder on Blackboard ahead of future assessments to check you have fully understood all aspects of a task before submitting.",
+  "Speak to your personal tutor for information about workshops and one-to-one sessions with the ACE team to support with academic skills.",
+  "See the EF3020 reading list for useful books connected to personal development.",
+  "You can use the resources and services of <a href=\"https://northumbria.careercentre.me/Members\" target=\"_blank\" rel=\"noopener noreferrer\">Northumbria University Graduate Futures</a> for further support on employability.",
+  "You can make use of the <a href=\"https://library.northumbria.ac.uk/develop-your-learning-skills\" target=\"_blank\" rel=\"noopener noreferrer\">Library Learning Skills team</a> to book one-to-one and group sessions to support in the future with academic skills."
+];
+
+const SUPPORT_CONFIG = {
+  reflect:       [0, 1],
+  actionPlan:    [2],
+  assessments:   [3],
+  academicSkills:[4, 7],
+  career:        [5, 6]
+};
+
+function buildSelectedServices() {
+  const indices = [];
+  if (document.getElementById("support_reflect")?.checked)
+    indices.push(...SUPPORT_CONFIG.reflect);
+  if (document.getElementById("support_action")?.checked)
+    indices.push(...SUPPORT_CONFIG.actionPlan);
+  if (document.getElementById("support_assess")?.checked)
+    indices.push(...SUPPORT_CONFIG.assessments);
+  if (document.getElementById("support_academic")?.checked)
+    indices.push(...SUPPORT_CONFIG.academicSkills);
+  if (document.getElementById("support_career")?.checked)
+    indices.push(...SUPPORT_CONFIG.career);
+
+  const unique = [...new Set(indices)];
+  return unique.map(i => SUPPORT_TEXTS[i]);
+}
+
+// --------------------------- Build context from answers -------------------------
+function buildContextFromAnswers(answers, meta){
+  const parts = {
+    P1:{ strengths:[], improvements:[] },
+    P2:{ strengths:[], improvements:[] },
+    P3:{ strengths:[], improvements:[] }
+  };
+
+  // Normalise: remove "In Portfolio Part X," prefix, capitalise first letter,
+  // and append (MLOX) before the final full stop.
+  function normaliseComment(raw, mlo){
+    if(!raw) return "";
+    let t = String(raw).trim();
+
+    // Remove leading "In Portfolio Part X," if present
+    t = t.replace(/^In\s+Portfolio\s+Part\s+[123]\s*,\s*/i, "");
+
+    // Ensure it starts with a capital letter
+    if (t.length > 0){
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+    }
+
+    // Remove an existing trailing full stop (we'll re-add after MLO tag)
+    t = t.replace(/\.\s*$/, "").trim();
+
+    // Add MLO tag and final full stop
+    t = `${t} (${mlo}).`;
+
+    return t;
+  }
+
+  for (const q of QUESTIONS){
+    const val = answers[q.id];
+    if (val === undefined) continue;
+
+    for (const r of q.rules){
+      if (!r.when(val)) continue;
+
+      const rawTxt = Array.isArray(r.texts)
+        ? r.texts[Math.floor(Math.random() * r.texts.length)]
+        : (r.text || "");
+
+      const cleaned = normaliseComment(rawTxt, q.mlo);
+      if (cleaned && parts[q.part] && parts[q.part][r.bucket]){
+        parts[q.part][r.bucket].push(cleaned);
+      }
+    }
+  }
+
+  // De-duplicate per part per bucket
+  ["P1","P2","P3"].forEach(p=>{
+    parts[p].strengths = [...new Set(parts[p].strengths)];
+    parts[p].improvements = [...new Set(parts[p].improvements)];
+  });
+
+  return {
+    marker: meta.marker || "",
+    services: meta.services || [],
+    parts
+  };
+}
+
+// --------------------------- Render questions by Portfolio Part ------------------
+function renderQuestions(containerId="questions"){
+  const root = document.getElementById(containerId);
+  root.innerHTML = "";
+
+  const byPart = {};
+  QUESTIONS.forEach(q=>{
+    (byPart[q.part] ??= []).push(q);
+  });
+
+  const PART_ORDER = ["P1","P2","P3"];
+  const PART_TITLES = {
+    P1: "Portfolio Part 1 (20%) - Source Evaluation, Notetaking and Essay Planning",
+    P2: "Portfolio Part 2 (20%) - Academic Essay with References",
+    P3: "Portfolio Part 3 (60%) - Reflective Presentation with Library Book Justification"
+  };
+
+  PART_ORDER.forEach(part=>{
+    const qs = byPart[part];
+    if (!qs || qs.length === 0) return;
+
+    const fs = document.createElement("fieldset");
+    const lg = document.createElement("legend");
+    lg.textContent = PART_TITLES[part] || part;
+    fs.appendChild(lg);
+
+    qs.forEach(q=>{
+      const row = document.createElement("div");
+      row.className = "row";
+
+      const lab = document.createElement("label");
+      const strong = document.createElement("strong");
+      strong.textContent = q.label;
+      lab.appendChild(strong);
+
+      if (q.scaleNote){
+        const sn = document.createElement("div");
+        sn.className = "inline-scale-note";
+        sn.innerHTML = "<em>" + q.scaleNote + "</em>";
+        lab.appendChild(sn);
+      }
+
+      const input = document.createElement("input");
+      input.type = "range";
+      input.min = q.min;
+      input.max = q.max;
+      input.value = Math.round((q.min + q.max) / 2);
+      input.id = q.id;
+      input.step = 1;
+      input.setAttribute("aria-label", q.label);
+
+      const val = document.createElement("strong");
+      val.id = q.id + "_val";
+      val.style.marginLeft = "8px";
+      val.textContent = input.value;
+
+      input.addEventListener("input", ()=> val.textContent = input.value);
+
+      row.appendChild(lab);
+      row.appendChild(input);
+      row.appendChild(val);
+      fs.appendChild(row);
+    });
+
+    root.appendChild(fs);
+  });
+}
+
+function readAnswers(){
+  const answers = {};
+  QUESTIONS.forEach(q=>{
+    const el = document.getElementById(q.id);
+    if (el) answers[q.id] = Number(el.value);
+  });
+  return answers;
+}
+
+// --------------------------- DOM Ready ------------------------------------------
+document.addEventListener("DOMContentLoaded", ()=>{
+  scormInit();
+  renderQuestions();
+
+  document.getElementById('generate').addEventListener('click', ()=>{
+    const answers = readAnswers();
+    const services = buildSelectedServices();
+    const meta = {
+      marker: (document.getElementById('marker')||{}).value || "",
+      services
+    };
+    const ctx = buildContextFromAnswers(answers, meta);
+    const feedback = renderTemplate(DEFAULT_TEMPLATE, ctx);
+
+    // Render with HTML so bold and links work
+    document.getElementById('output').innerHTML = feedback;
+
+    try{
+      scormSet("cmi.core.lesson_status","completed");
+      const vals = Object.values(answers);
+      const maxScores = Object.keys(answers).map(id=>{
+        const q = QUESTIONS.find(qq=>qq.id === id);
+        return q ? q.max : 5;
+      });
+      const total = vals.reduce((a,b)=>a+b,0);
+      const maxTotal = maxScores.reduce((a,b)=>a+b,0);
+      const pct = maxTotal ? Math.round((total / maxTotal) * 100) : 0;
+      scormSet("cmi.core.score.raw", pct);
+      scormSet("cmi.suspend_data", JSON.stringify({v:3, answers, ctx}));
+      scormCommit();
+    }catch(e){}
+  });
+
+  window.addEventListener("unload", ()=>{ try{ scormFinish(); }catch(e){} });
+});
+</script>
+</head>
+<body>
+  <h1>HFG [Henderson Feedback Generator] Betaversion - Module EF3020 Academic Practice</h1>
+
+  <div class="disclaimer">
+    <strong>Important:</strong> The feedback generator is designed to make feedback comment suggestions that are relevant to the skills and criteria of the assessment, are mapped to the MLOs and formatted to the required standard.<br><br>
+    This is <strong>not</strong> a replacement for human feedback; it is there to make suggestions, not to produce the final draft of feedback. The generator cannot review student work or calculate a grade against the assessment rubric.
+  </div>
+
+  <p id="instructions">
+    Work through Portfolio Part 1, 2 and 3 in order, set the sliders, choose support options, then click <em>Generate</em> to create your feedback comment suggestions.
+  </p>
+
+  <div class="meta">
+    <label>Marker <input id="marker" placeholder="Initials"></label>
+  </div>
+
+  <fieldset>
+    <legend>Marking scales</legend>
+    <ul class="scale-list">
+      <li><strong>3-point scale (selected questions):</strong> 1 = No / not enough, 2 = To some extent (requires improvement), 3 = Yes.</li>
+      <li><strong>5-point scale (all other questions):</strong> 5 = Excellent, 4 = Good, 3 = Adequate, 2 = Weak, 1 = Very limited.</li>
+    </ul>
+  </fieldset>
+
+  <fieldset>
+    <legend>Inputs</legend>
+    <div id="questions"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Support services selector</legend>
+    <p class="muted">
+      What kind of support would the student benefit from the most? Select 1–2 options.
+      The corresponding services will appear as bullet points in the “Support services” section.
+    </p>
+    <label>
+      <input type="checkbox" id="support_reflect" />
+      Help with reflecting (services 1 and 2)
+    </label>
+    <label>
+      <input type="checkbox" id="support_action" />
+      Help with action planning (service 3)
+    </label>
+    <label>
+      <input type="checkbox" id="support_assess" />
+      Understanding the assessments (service 4)
+    </label>
+    <label>
+      <input type="checkbox" id="support_academic" />
+      Academic skills / academic writing (services 5 and 8)
+    </label>
+    <label>
+      <input type="checkbox" id="support_career" />
+      Planning for their degree/career (services 6 and 7)
+    </label>
+  </fieldset>
+
+  <div class="buttons">
+    <button id="generate">Generate feedback</button>
+  </div>
+
+  <fieldset>
+    <legend>Output</legend>
+    <div id="output">Your feedback will appear here.</div>
+  </fieldset>
+</body>
+</html>
